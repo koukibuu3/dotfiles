@@ -1,5 +1,5 @@
 ---
-name: review-report-html
+name: review-report
 description: >-
   コードレビューの結果を、重要度で色分けした単体 HTML レポートに整形して出力する。
   /review・/code-review・/security-review などでレビューを終えた直後に
@@ -80,7 +80,7 @@ description: >-
   <p>何が起きるかを先に書く。原因の説明は後。</p>
   <div class="path">apps/.../target-file.ts:39</div>
   <div class="why"><b>提案：</b>どう対処するか。1〜2 文。</div>
-  <pre><code>SELECT COUNT(*) FROM question WHERE groups_id = -1;</code></pre>
+  <pre><code>SELECT COUNT(*) FROM orders WHERE customer_id IS NULL;</code></pre>
   <p class="note">※ 補足・除外条件</p>
 </div>
 ```
