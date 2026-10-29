@@ -26,6 +26,7 @@ description: >-
 2. **PR の情報を取る**（§3）。会話に無いものは `gh pr view <番号> --repo <owner/repo> --json number,title,url,author,headRefName,baseRefName,headRefOid,isDraft,additions,deletions,changedFiles,body` で取る。
 3. **各指摘に重要度を割り当てる**（§2）。会話中で「高」「nit」等を既に明示していればそれに従う。
 4. **指摘箇所のコードを差分付きで取る**（§5.2）。行の分かる `ファイル:行` ごとに `scripts/snippet.py` を実行する。ローカルに clone が要る。無ければ `gh repo clone` ではなく、手元の clone で `git fetch origin <baseRefName> pull/<番号>/head` してから使う（head の SHA がローカルに無いと取れない）。
+   あわせて PR の説明文を `python3 ~/.claude/skills/review-report/scripts/pr_body.py --gh-repo <owner/repo> --pr <番号>` で取る。GitHub の Markdown 描画（無害化済み）を、閉じた状態の「PR の説明」にして出すので、そのまま `{{PR_BODY}}` に貼る。自分で Markdown を HTML にしない。
 5. **`assets/template.html` を読み、プレースホルダを差し替えて 1 ファイルに組み立てる**（§4・§5）。テンプレートの CSS は変更しない（レポート間で見た目を揃えるため）。`{{...}}` が 1 つも残っていないことを確かめる。
 6. **書き出す。** 呼び出し元（スケジュールタスクなど）が出力先を指定していればそこへ。指定が無ければスクラッチパッドに、`<リポジトリ名>-pr<番号>-review.html`（PR が無ければ `<ブランチ名>-review.html`）で置く。ユーザーのリポジトリ内には置かない。
 7. **呼び出し元が送付方法を決めていなければ、`SendUserFile` で `display: "render"` として渡す。** キャプションは 1 行。
@@ -75,6 +76,7 @@ description: >-
 | `{{HEAD_SHA}}` / `{{HEAD_SHA_SHORT}}` | `headRefOid` と先頭 7 桁 |
 | `{{JIRA_KEY}}` / `{{JIRA_URL}}` | §3 のとおり |
 | `{{DIFFSTAT}}` | `<span>13 files</span><span class="add">+351</span><span class="del">−44</span>` |
+| `{{PR_BODY}}` | `scripts/pr_body.py` の出力（閉じた `<details>`）。PR が無いときと、スクリプトが終了コード 1 を返したときは空文字 |
 | `{{COUNTS}}` | `<meta>` 用。`高,中,低+nit,プロセス` の件数をカンマ区切りで（例: `1,2,10,0`） |
 | `{{SUMMARY_COUNTS}}` | 絞り込み用のラジオボタンと `.count` を 5 組（§5.1） |
 | `{{VERDICT_STATE}}` | `approve`（このまま approve 可）／ `conditional`（条件付き approve）／ `blocked`（修正が必要） |
