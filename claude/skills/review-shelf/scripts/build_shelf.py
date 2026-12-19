@@ -159,8 +159,9 @@ def main():
                   + (f'\t{r["round"]} 回目（前回 {r["prev"]["date"]}）' if r["prev"] else ""))
     days = [pack(d, compress=i > 0) for i, d in enumerate(days)]
 
-    # </script> で埋め込み先の script 要素が閉じないよう、JSON の中の "</" をエスケープする
-    data = json.dumps({"days": days}, ensure_ascii=False).replace("</", "<\\/")
+    # </script> で埋め込み先の script 要素が閉じないよう、JSON の中の "</" をエスケープする。
+    # U+FFFD（PR タイトルの「�」など）がそのまま入ったページは Artifact の公開で拒否されるため、JSON のエスケープで書く
+    data = json.dumps({"days": days}, ensure_ascii=False).replace("</", "<\\/").replace("\ufffd", "\\ufffd")
     page = open(TEMPLATE, encoding="utf-8").read().replace("{{DATA}}", data)
     os.makedirs(os.path.dirname(os.path.abspath(a.out)), exist_ok=True)
     open(a.out, "w", encoding="utf-8").write(page)
