@@ -1,8 +1,15 @@
-<title>朝のレビュー棚</title>
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>Review shelf</title>
+<meta name="claude:search" content="PR のコードレビューのレポートを、レビューした日ごとに並べた棚。左の一覧で PR を選ぶと右にレポートが開き、番号やタイトルで探したり、判定や未読で絞り込んだりできる。同じ PR を何度かレビューしていれば、前回からの指摘の増減も出る。GitHub の PR 一覧に似た見た目のレビュー閲覧ページ。">
 <meta name="claude:viewport-fit-sides" content="cover">
 <style>
 /* layout: 左に GitHub の PR 一覧風のリスト、右に選んだレポートを全面に出す一画面アプリ。狭い画面では一覧を上に横並びにする */
 :root{
+  color-scheme:light;
   --canvas:#ffffff; --subtle:#f6f8fa; --fg:#1f2328; --muted:#59636e; --border:#d1d9e0;
   --accent:#0969da; --accent-subtle:#ddf4ff; --open:#1a7f37;
   --success:#1a7f37; --success-subtle:#dafbe1; --attention:#9a6700; --attention-subtle:#fff8c5;
@@ -22,63 +29,93 @@
   --accent:#4493f8; --accent-subtle:#388bfd1a; --open:#3fb950;
   --success:#3fb950; --success-subtle:#2ea04326; --attention:#d29922; --attention-subtle:#bb800926;
   --danger:#f85149; --danger-subtle:#f851491a; --severe:#db6d28; --severe-subtle:#db6d281a;}
+[hidden]{display:none!important}
 html,body{height:100%}
 body{box-sizing:border-box;margin:0;background:var(--subtle);color:var(--fg);font-family:var(--sans);font-size:14px;line-height:1.5;
-  display:grid;grid-template-columns:minmax(280px,340px) 1fr;gap:16px;padding-block:16px;
+  display:grid;grid-template-columns:minmax(280px,340px) minmax(0,1fr);gap:16px;
+  padding-top:max(16px,env(safe-area-inset-top,0px));padding-bottom:max(16px,env(safe-area-inset-bottom,0px));
   padding-left:max(16px,env(safe-area-inset-left,0px));padding-right:max(16px,env(safe-area-inset-right,0px))}
 a{color:var(--accent);text-decoration:none} a:hover{text-decoration:underline}
 .octicon{width:16px;height:16px;fill:currentColor;flex:none}
 
 aside{display:flex;flex-direction:column;min-height:0;border:1px solid var(--border);border-radius:6px;background:var(--canvas);overflow:hidden}
-.list-head{display:flex;align-items:center;gap:8px;flex-wrap:wrap;padding:10px 16px;border-bottom:1px solid var(--border);background:var(--subtle)}
+.list-head{display:flex;flex-direction:column;gap:8px;padding:10px 12px;border-bottom:1px solid var(--border);background:var(--subtle)}
+.row{display:flex;align-items:center;gap:8px;flex-wrap:wrap}
 .list-head h1{margin:0;font-size:14px;font-weight:600}
-.list-head select{height:28px;padding:0 8px;border:1px solid var(--border);border-radius:6px;background:var(--canvas);color:var(--fg);
-  font:inherit;font-size:13px;font-variant-numeric:tabular-nums;cursor:pointer}
-.list-head select:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
-.loading{padding:16px;color:var(--muted)}
-.list-head .sub{color:var(--muted);font-size:12px;font-variant-numeric:tabular-nums}
+.list-head select,.list-head input[type=search]{box-sizing:border-box;height:28px;padding:0 8px;border:1px solid var(--border);border-radius:6px;
+  background:var(--canvas);color:var(--fg);font:inherit;font-size:13px;font-variant-numeric:tabular-nums}
+.list-head select{cursor:pointer;min-width:0}
+#day{flex:1}
+#q{flex:1;width:100%;min-width:0}
+.list-head select:focus-visible,.list-head input:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
+.check{display:inline-flex;align-items:center;gap:4px;font-size:12px;color:var(--muted);cursor:pointer;user-select:none}
+.check input{margin:0;accent-color:var(--accent)}
+.stat{margin-left:auto;color:var(--muted);font-size:12px;font-variant-numeric:tabular-nums}
 nav{display:flex;flex-direction:column;overflow:auto;min-height:0}
-nav button{all:unset;box-sizing:border-box;cursor:pointer;display:grid;grid-template-columns:16px 1fr;gap:2px 8px;padding:10px 16px;
+nav button{all:unset;position:relative;box-sizing:border-box;cursor:pointer;display:grid;grid-template-columns:16px minmax(0,1fr);gap:2px 8px;padding:10px 16px;
   border-bottom:1px solid var(--border)}
 nav button:last-child{border-bottom:0}
 nav button:hover{background:var(--subtle)}
 nav button[aria-selected="true"]{background:var(--accent-subtle)}
 nav button:focus-visible{outline:2px solid var(--accent);outline-offset:-2px}
-nav .octicon{color:var(--open);margin-top:3px}
-.pr-title{font-weight:600;line-height:1.4;word-break:break-word}
+nav .octicon{color:var(--muted);margin-top:3px}
+nav .unread .octicon{color:var(--open)}
+nav .unread::before{content:"";position:absolute;left:5px;top:17px;width:6px;height:6px;border-radius:50%;background:var(--accent)}
+.empty{padding:16px;color:var(--muted)}
+.pr-title{font-weight:400;line-height:1.4;word-break:break-word}
+.unread .pr-title{font-weight:600}
 .pr-meta{grid-column:2;display:flex;align-items:center;gap:6px;flex-wrap:wrap;color:var(--muted);font-size:12px}
-.pr-meta .ref{font-variant-numeric:tabular-nums}
-.verdict{padding:0 7px;border-radius:2em;border:1px solid transparent;font-weight:500;line-height:18px}
+.pr-meta .ref,.pr-meta .date{font-variant-numeric:tabular-nums}
+.verdict,.round{padding:0 7px;border-radius:2em;border:1px solid transparent;font-weight:500;line-height:18px;white-space:nowrap}
 .verdict.approve{color:var(--success);background:var(--success-subtle);border-color:var(--success)}
 .verdict.conditional{color:var(--attention);background:var(--attention-subtle);border-color:var(--attention)}
 .verdict.blocked{color:var(--danger);background:var(--danger-subtle);border-color:var(--danger)}
+.round{color:var(--muted);border-color:var(--border)}
 .n{font-variant-numeric:tabular-nums}
 .n.high{color:var(--danger);font-weight:600} .n.mid{color:var(--severe);font-weight:600}
 
 main{display:flex;flex-direction:column;gap:8px;min-height:0;min-width:0}
 .bar{display:flex;align-items:center;gap:8px;flex-wrap:wrap}
 .btn{display:inline-flex;align-items:center;gap:6px;height:28px;padding:0 12px;border:1px solid var(--border);border-radius:6px;
-  background:var(--canvas);color:var(--fg);font:inherit;font-size:12px;font-weight:500;cursor:pointer;text-decoration:none}
+  background:var(--canvas);color:var(--fg);font:inherit;font-size:12px;font-weight:500;cursor:pointer;text-decoration:none;white-space:nowrap}
 .btn:hover{background:var(--subtle);text-decoration:none}
 .btn:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
 .pos{color:var(--muted);font-size:12px;font-variant-numeric:tabular-nums}
 .spacer{flex:1}
+.round-bar{display:flex;align-items:center;gap:8px;flex-wrap:wrap;padding:6px 12px;border:1px solid var(--border);border-radius:6px;
+  background:var(--canvas);color:var(--muted);font-size:12px;font-variant-numeric:tabular-nums}
+.round-bar b{color:var(--fg);font-weight:600}
+.round-bar .btn{height:24px;margin-left:auto}
 iframe{flex:1;width:100%;min-height:0;border:1px solid var(--border);border-radius:6px;background:var(--canvas)}
 .hint{color:var(--muted);font-size:12px}
 @media (max-width:760px){
-  body{grid-template-columns:1fr;grid-template-rows:auto 1fr}
-  aside{max-height:none}
+  body{grid-template-columns:minmax(0,1fr);grid-template-rows:auto 1fr}
   nav{flex-direction:row;overflow-x:auto}
   nav button{min-width:240px;border-bottom:0;border-right:1px solid var(--border)}
+  .list-head select,.list-head input[type=search]{height:36px;font-size:16px}
   .hint{display:none}
 }
 </style>
+</head>
+<body>
 
 <aside>
   <div class="list-head">
-    <h1><label for="day">レビューした日</label></h1>
-    <select id="day"></select>
-    <span class="sub" id="total"></span>
+    <div class="row">
+      <h1><label for="day">レビューした日</label></h1>
+      <select id="day"></select>
+    </div>
+    <input type="search" id="q" placeholder="PR 番号・タイトル・Jira で探す" aria-label="PR を探す" autocomplete="off">
+    <div class="row">
+      <select id="verdict" aria-label="判定で絞り込む">
+        <option value="">すべての判定</option>
+        <option value="blocked">修正が必要</option>
+        <option value="conditional">条件付き approve</option>
+        <option value="approve">approve 可</option>
+      </select>
+      <label class="check"><input type="checkbox" id="unread-only">未読だけ</label>
+      <span class="stat" id="stat"></span>
+    </div>
   </div>
   <nav id="list" role="tablist" aria-label="レビューした PR"></nav>
 </aside>
@@ -87,21 +124,49 @@ iframe{flex:1;width:100%;min-height:0;border:1px solid var(--border);border-radi
     <button type="button" class="btn" id="prev">← 前へ</button>
     <button type="button" class="btn" id="next">次へ →</button>
     <span class="pos" id="pos"></span>
-    <span class="hint">← → キーでも移動できます</span>
+    <span class="hint">← → キーで移動、/ キーで検索</span>
     <span class="spacer"></span>
+    <button type="button" class="btn" id="mark">未読に戻す</button>
     <a class="btn" id="jira" target="_blank" rel="noopener" hidden>Jira を開く</a>
     <a class="btn" id="gh" target="_blank" rel="noopener">GitHub で PR を開く</a>
+  </div>
+  <div class="round-bar" id="round" hidden>
+    <span id="round-text"></span>
+    <button type="button" class="btn" id="prev-round">前回のレポートを開く</button>
   </div>
   <iframe id="view" title="レビューレポート" allow="clipboard-write"></iframe>
 </main>
 
 <script type="application/json" id="shelf-data">{{DATA}}</script>
 <script>
+{
   const { days } = JSON.parse(document.getElementById('shelf-data').textContent);
   const PR_ICON = '<svg class="octicon" viewBox="0 0 16 16" aria-hidden="true"><path d="M1.5 3.25a2.25 2.25 0 1 1 3 2.122v5.256a2.251 2.251 0 1 1-1.5 0V5.372A2.25 2.25 0 0 1 1.5 3.25Zm5.677-.177L9.573.677A.25.25 0 0 1 10 .854V2.5h1A2.5 2.5 0 0 1 13.5 5v5.628a2.251 2.251 0 1 1-1.5 0V5a1 1 0 0 0-1-1h-1v1.646a.25.25 0 0 1-.427.177L7.177 3.427a.25.25 0 0 1 0-.354ZM3.75 2.5a.75.75 0 1 0 0 1.5.75.75 0 0 0 0-1.5Zm0 9.5a.75.75 0 1 0 0 1.5.75.75 0 0 0 0-1.5Zm8.25.75a.75.75 0 1 0 1.5 0 .75.75 0 0 0-1.5 0Z"/></svg>';
-  const list = document.getElementById('list'), view = document.getElementById('view'), daySel = document.getElementById('day');
-  const text = s => { const d = document.createElement('div'); d.textContent = s; return d.innerHTML; };
-  let day = 0, cur = 0;
+  const SEVERITY = ['高', '中', '低', 'プロセス'];
+  const VERDICTS = ['approve', 'conditional', 'blocked'];
+  const $ = id => document.getElementById(id);
+  const list = $('list'), view = $('view'), daySel = $('day'), q = $('q'), verdictSel = $('verdict'), unreadOnly = $('unread-only');
+  const text = s => { const d = document.createElement('div'); d.textContent = s ?? ''; return d.innerHTML; };
+  const verdictClass = v => VERDICTS.includes(v) ? v : '';
+  const md = date => {
+    const [y, m, d] = date.split('-').map(Number);
+    return `${m}/${d}（${'日月火水木金土'[new Date(y, m - 1, d).getDay()]}）`;
+  };
+  const keyOf = (d, i) => `${days[d].date}-${days[d].reports[i].id}`;
+  const isField = t => !!t.closest?.('textarea, select, [contenteditable], input:not([type=checkbox])');
+
+  // 既読・Viewed・重要度の絞り込みは、このブラウザの localStorage に残す。使えなければ開いている間だけ覚えておく
+  const STORE = 'review-shelf:v1';
+  const live = new Set(days.flatMap((d, di) => d.reports.map((_, i) => keyOf(di, i))));
+  const pick = o => Object.fromEntries(Object.entries(o).filter(([k]) => live.has(k)));
+  let saved = { read: [], viewed: {}, filter: {} };
+  try { saved = { ...saved, ...JSON.parse(localStorage.getItem(STORE) || '{}') }; } catch (_) {}
+  const read = new Set(saved.read);
+  const save = () => {
+    try {
+      localStorage.setItem(STORE, JSON.stringify({ read: [...read].filter(k => live.has(k)), viewed: pick(saved.viewed), filter: pick(saved.filter) }));
+    } catch (_) {}
+  };
 
   // 前の日のレポート本体は gzip + base64 で埋め込まれている。開いた日だけ展開して覚えておく
   const bodies = new Map();
@@ -118,66 +183,193 @@ iframe{flex:1;width:100%;min-height:0;border:1px solid var(--border);border-radi
     return bodies.get(d);
   }
 
-  days.forEach((d, i) => {
-    const o = document.createElement('option');
-    o.value = i; o.textContent = `${d.date}（${d.reports.length} 件）`;
-    daySel.appendChild(o);
-  });
-  daySel.addEventListener('change', () => openDay(Number(daySel.value), 0));
+  // レポートの中に足すスクリプト。iframe の中で押した ← → と、Viewed・重要度の操作を親に伝え、保存していた状態を戻す
+  function bridge(S) {
+    const send = m => parent.postMessage({ shelf: 1, key: S.key, ...m }, '*');
+    for (const id of S.viewed) { const el = document.getElementById('viewed-' + id); if (el) el.checked = true; }
+    const f = S.filter && document.getElementById(S.filter);
+    if (f && !f.disabled) f.checked = true;
+    document.addEventListener('change', e => {
+      const t = e.target;
+      if (t.closest('.viewed')) send({ type: 'viewed', ids: [...document.querySelectorAll('.viewed input:checked')].map(x => x.id.replace(/^viewed-/, '')) });
+      else if (t.name === 'sev') send({ type: 'filter', id: t.id === 'sev-all' ? '' : t.id });
+    });
+    document.addEventListener('keydown', e => {
+      if (e.key !== 'ArrowLeft' && e.key !== 'ArrowRight') return;
+      if (e.altKey || e.metaKey || e.ctrlKey || e.shiftKey) return;
+      if (e.target.closest?.('textarea, select, [contenteditable], input:not([type=checkbox])')) return;
+      e.preventDefault();
+      send({ type: 'arrow', arrow: e.key });
+    });
+  }
+  function withBridge(html, key) {
+    const state = JSON.stringify({ key, viewed: saved.viewed[key] || [], filter: saved.filter[key] || '' }).replace(/</g, '\\u003c');
+    const s = `<script>(${bridge})(${state})<\/script>`;
+    const at = html.lastIndexOf('</body>');
+    return at < 0 ? html + s : html.slice(0, at) + s + html.slice(at);
+  }
+
+  let mode = 0, items = [], cur = 0, shownKey = '', prevRef = null;
+
+  const dayOptions = [new Option('', 'all'), ...days.map((_, d) => new Option('', String(d)))];
+  daySel.append(...dayOptions);
+  function renderStats() {
+    const unreadIn = d => days[d].reports.filter(r => !read.has(`${days[d].date}-${r.id}`)).length;
+    const tail = n => n ? `・未読 ${n}` : '';
+    const total = days.reduce((n, d) => n + d.reports.length, 0);
+    dayOptions[0].textContent = `すべての日（${total} 件${tail(days.reduce((n, _, d) => n + unreadIn(d), 0))}）`;
+    days.forEach((x, d) => { dayOptions[d + 1].textContent = `${md(x.date)} ${x.reports.length} 件${tail(unreadIn(d))}`; });
+    const unread = items.filter(({ d, i }) => !read.has(keyOf(d, i))).length;
+    $('stat').textContent = `${items.length} 件${tail(unread)}`;
+  }
+
+  function matches(r) {
+    if (verdictSel.value && r.verdict !== verdictSel.value) return false;
+    const hay = `${r.repo} ${r.pr} ${r.title} ${r.jira}`.toLowerCase();
+    return q.value.toLowerCase().replace(/#/g, ' ').split(/\s+/).filter(Boolean).every(w => hay.includes(w));
+  }
+
+  // 一覧は絞り込みを変えたときだけ作り直す（開いて既読になったレポートが「未読だけ」の一覧からすぐ消えないように）
+  function refresh(keep) {
+    const ds = mode === 'all' ? days.map((_, d) => d) : [mode];
+    items = ds.flatMap(d => days[d].reports.map((r, i) => ({ d, i }))
+      .filter(({ i }) => matches(days[d].reports[i]) && !(unreadOnly.checked && read.has(keyOf(d, i)))));
+    renderList();
+    renderStats();
+    const k = keep ? items.findIndex(x => x.d === keep.d && x.i === keep.i) : -1;
+    if (items.length) show(k >= 0 ? k : 0);
+    else showEmpty();
+  }
 
   function renderList() {
-    const { reports } = days[day];
-    list.replaceChildren();
-    reports.forEach((r, i) => {
+    list.replaceChildren(...items.map(({ d, i }, k) => {
+      const r = days[d].reports[i], key = keyOf(d, i);
       const [h, m, l, p] = r.counts;
       const counts = [h && `<span class="n high">高 ${h}</span>`, m && `<span class="n mid">中 ${m}</span>`,
         `<span class="n">低 ${l}</span>`, p && `<span class="n">プロセス ${p}</span>`].filter(Boolean).join('');
       const b = document.createElement('button');
-      b.type = 'button'; b.setAttribute('role', 'tab');
+      b.type = 'button'; b.setAttribute('role', 'tab'); b.dataset.key = key;
+      b.classList.toggle('unread', !read.has(key));
       b.innerHTML = `${PR_ICON}<span class="pr-title">${text(r.title)}</span>
-        <span class="pr-meta"><span class="ref">${text(r.repo)} #${r.pr}</span><span class="verdict ${r.verdict}">${text(r.verdictLabel)}</span>${counts}</span>`;
-      b.addEventListener('click', () => show(i));
-      list.appendChild(b);
-    });
-    document.getElementById('total').textContent = `${reports.length} 件`;
+        <span class="pr-meta">${mode === 'all' ? `<span class="date">${md(days[d].date)}</span>` : ''}<span class="ref" title="${text(r.repo)}">${text(r.repo.split('/').pop())} #${Number(r.pr)}</span><span class="verdict ${verdictClass(r.verdict)}">${text(r.verdictLabel)}</span>${r.round > 1 ? `<span class="round">${Number(r.round)} 回目</span>` : ''}${counts}</span>`;
+      b.addEventListener('click', () => show(k));
+      return b;
+    }));
   }
 
-  function openDay(d, i) {
-    day = d; daySel.value = d;
-    renderList();
-    show(i);
+  function showEmpty() {
+    const p = document.createElement('p');
+    p.className = 'empty'; p.textContent = '条件に合うレポートはありません';
+    list.replaceChildren(p);
+    shownKey = ''; prevRef = null;
+    $('pos').textContent = '';
+    $('round').hidden = true;
+    for (const id of ['jira', 'gh', 'mark']) $(id).hidden = true;
+    view.srcdoc = '';
   }
 
-  async function show(i) {
-    const { reports, date } = days[day];
-    cur = (i + reports.length) % reports.length;
-    const r = reports[cur], d = day;
+  function setRead(key, value) {
+    if (value) read.add(key); else read.delete(key);
+    list.querySelector(`[data-key="${CSS.escape(key)}"]`)?.classList.toggle('unread', !value);
+    if (key === shownKey) $('mark').textContent = value ? '未読に戻す' : '既読にする';
+    renderStats();
+    save();
+  }
+
+  function renderRound(r) {
+    const box = $('round');
+    box.hidden = !r.prev;
+    if (!r.prev) return;
+    const diff = SEVERITY.map((s, j) => [s, r.prev.counts[j], r.counts[j]]).filter(([, a, b]) => a || b)
+      .map(([s, a, b]) => `${s} ${Number(a)}→${Number(b)}`).join('　') || '指摘なし';
+    $('round-text').innerHTML = `<b>${Number(r.round)} 回目のレビュー</b>　前回 ${md(r.prev.date)} <span class="verdict ${verdictClass(r.prev.verdict)}">${text(r.prev.verdictLabel)}</span>　${diff}`;
+    const d = days.findIndex(x => x.date === r.prev.date);
+    const i = d < 0 ? -1 : days[d].reports.findIndex(x => x.id === r.prev.id);
+    prevRef = i < 0 ? null : { d, i };
+    $('prev-round').hidden = !prevRef;
+  }
+
+  async function show(k) {
+    if (!items.length) return;
+    cur = (k + items.length) % items.length;
+    const { d, i } = items[cur], r = days[d].reports[i], key = keyOf(d, i);
     list.querySelectorAll('button').forEach((b, j) => b.setAttribute('aria-selected', j === cur));
     list.children[cur].scrollIntoView({ block: 'nearest', inline: 'nearest' });
-    document.getElementById('gh').href = r.url;
-    const jira = document.getElementById('jira');
+    $('gh').hidden = false; $('gh').href = r.url;
+    const jira = $('jira');
     jira.hidden = !r.jiraUrl;
     if (r.jiraUrl) { jira.href = r.jiraUrl; jira.textContent = `Jira ${r.jira}`; }
-    document.getElementById('pos').textContent = `${cur + 1} / ${reports.length}`;
-    try { history.replaceState(null, '', `#${date}/${r.id}`); } catch (_) {}
+    $('pos').textContent = `${cur + 1} / ${items.length}`;
+    $('mark').hidden = false;
+    renderRound(r);
+    shownKey = key;
+    setRead(key, true);
+    try { history.replaceState(null, '', `#${key}`); } catch (_) {}
     try {
-      const html = (await bodiesOf(d))[cur];
-      if (d === day && reports[cur] === r) view.srcdoc = html;
+      const html = (await bodiesOf(d))[i];
+      if (shownKey === key) view.srcdoc = withBridge(html, key);
     } catch (_) {
       view.srcdoc = '<p style="font:14px sans-serif;padding:16px">このブラウザでは前の日のレポートを展開できません。最新のブラウザで開くか、手元の reports フォルダのファイルを開いてください。</p>';
     }
   }
 
-  document.getElementById('prev').onclick = () => show(cur - 1);
-  document.getElementById('next').onclick = () => show(cur + 1);
-  document.addEventListener('keydown', e => {
-    if (e.target.closest('input, textarea, select')) return;
-    if (e.key === 'ArrowLeft') show(cur - 1);
-    if (e.key === 'ArrowRight') show(cur + 1);
-  });
+  // 一覧に無いレポートを開くときは、その日の一覧に切り替えて絞り込みを外す
+  function open(ref) {
+    const k = items.findIndex(x => x.d === ref.d && x.i === ref.i);
+    if (k >= 0) return show(k);
+    mode = ref.d; daySel.value = String(ref.d);
+    q.value = ''; verdictSel.value = ''; unreadOnly.checked = false;
+    refresh(ref);
+  }
 
-  // URL の末尾 #<日付>/<リポジトリ名>-<PR 番号> で、その日のそのレポートを開く
-  const [hashDate, hashId] = decodeURIComponent(location.hash.slice(1)).split('/');
-  const startDay = Math.max(0, days.findIndex(d => d.date === hashDate));
-  openDay(startDay, Math.max(0, days[startDay].reports.findIndex(r => r.id === hashId)));
+  const move = key => show(cur + (key === 'ArrowLeft' ? -1 : 1));
+  const current = () => items[cur];
+  daySel.addEventListener('change', () => { mode = daySel.value === 'all' ? 'all' : Number(daySel.value); refresh(current()); });
+  q.addEventListener('input', () => refresh(current()));
+  verdictSel.addEventListener('change', () => refresh(current()));
+  unreadOnly.addEventListener('change', () => refresh(current()));
+  q.addEventListener('keydown', e => { if (e.key === 'Escape') { q.value = ''; refresh(current()); } });
+  $('prev').onclick = () => show(cur - 1);
+  $('next').onclick = () => show(cur + 1);
+  $('mark').onclick = () => shownKey && setRead(shownKey, !read.has(shownKey));
+  $('prev-round').onclick = () => prevRef && open(prevRef);
+  document.addEventListener('keydown', e => {
+    if (e.altKey || e.metaKey || e.ctrlKey) return;
+    if (e.key === '/' && !isField(e.target)) { e.preventDefault(); q.focus(); return; }
+    if ((e.key === 'ArrowLeft' || e.key === 'ArrowRight') && !e.shiftKey && !isField(e.target)) move(e.key);
+  });
+  addEventListener('message', e => {
+    const m = e.data;
+    if (e.source !== view.contentWindow || !m || m.shelf !== 1 || !live.has(m.key)) return;
+    if (m.type === 'arrow') move(m.arrow);
+    if (m.type === 'viewed' && Array.isArray(m.ids)) {
+      const ids = m.ids.filter(x => typeof x === 'string');
+      if (ids.length) saved.viewed[m.key] = ids; else delete saved.viewed[m.key];
+      save();
+    }
+    if (m.type === 'filter') {
+      if (m.id) saved.filter[m.key] = String(m.id); else delete saved.filter[m.key];
+      save();
+    }
+  });
+  addEventListener('claude:export', e => e.detail.setRows('#list', items.map(({ d, i }) => {
+    const r = days[d].reports[i];
+    return { 日付: days[d].date, PR: `${r.repo}#${r.pr}`, タイトル: r.title, 判定: r.verdictLabel,
+      指摘: SEVERITY.map((s, j) => `${s} ${r.counts[j]}`).join(' '), 回: r.round, URL: r.url };
+  })));
+
+  // URL の末尾 #<日付>-<リポジトリ名>-<PR 番号> で、その日のそのレポートを開く（前の形式の #<日付>/<id> も読む）
+  function fromHash() {
+    const m = decodeURIComponent(location.hash.slice(1)).match(/^(\d{4}-\d{2}-\d{2})[-/](.+)$/);
+    const d = m ? days.findIndex(x => x.date === m[1]) : -1;
+    const i = d < 0 ? -1 : days[d].reports.findIndex(r => r.id === m[2]);
+    return i < 0 ? null : { d, i };
+  }
+  addEventListener('hashchange', () => { const ref = fromHash(); if (ref && keyOf(ref.d, ref.i) !== shownKey) open(ref); });
+  const start = fromHash() || { d: 0, i: 0 };
+  mode = start.d; daySel.value = String(start.d);
+  refresh(start);
+}
 </script>
+</body>
+</html>

@@ -12,6 +12,8 @@
 - 並び順は 修正が必要 → 条件付き → approve 可、同じ判定の中では 高 → 中 の件数が多い順。
 - いちばん新しい日のレポートはそのまま埋め込み、それより前の日は日ごとに gzip + base64 で埋め込む
   （30 日分を 1 枚に入れてもページの上限 16MB に収めるため）。一覧に出すメタ情報は圧縮しない。
+- 同じ PR を別の日にもレビューしていれば、何回目か（round）と前回の判定・件数（prev）を付ける。
+  --archive-root のときは、載せる日より前のフォルダも数える。
 - review:* のメタ情報が無いファイル（古い形式のレポート）は載せず、標準エラーに名前を出して終了コード 2 を返す。
 """
 import argparse
@@ -51,13 +53,13 @@ def jira_url(src, key):
     return m.group(1) if m else ""
 
 
-def load(path):
+def load(path, with_html=True):
     src = open(path, encoding="utf-8").read()
     meta = {k: html.unescape(v) for k, v in META.findall(src)}
     if not {"repo", "pr", "counts", "verdict"} <= meta.keys():
         return None
     # 棚の iframe の中で外部リンクを開くと GitHub などが埋め込みを拒否して真っ白になるため、別タブで開かせる
-    src = EXTERNAL_LINK.sub(r'<a target="_blank" rel="noopener" \1', src)
+    src = EXTERNAL_LINK.sub(r'<a target="_blank" rel="noopener" \1', src) if with_html else ""
     return {
         "id": f'{meta["repo"].split("/")[-1]}-{meta["pr"]}',
         "repo": meta["repo"],
@@ -80,6 +82,29 @@ def load_day(date, files, skipped):
         (reports.append(r) if r else skipped.append(f))
     reports.sort(key=lambda r: (VERDICT_ORDER.get(r["verdict"], 9), -r["counts"][0], -r["counts"][1], r["repo"], r["pr"]))
     return {"date": date, "reports": reports}
+
+
+def history(root, today):
+    """PR ごとに、today までにレビューした日を古い順に並べる。"""
+    hist = {}
+    for name in sorted(os.listdir(root)):
+        if not DATE_DIR.match(name) or datetime.date.fromisoformat(name) > today:
+            continue
+        for f in collect([os.path.join(root, name)]):
+            r = load(f, with_html=False)
+            if r:
+                hist.setdefault((r["repo"], r["pr"]), []).append(
+                    {k: r[k] for k in ("id", "verdict", "verdictLabel", "counts")} | {"date": name})
+    return hist
+
+
+def annotate(days, hist):
+    for d in days:
+        for r in d["reports"]:
+            rounds = hist.get((r["repo"], r["pr"]), [])
+            i = next((j for j, h in enumerate(rounds) if h["date"] == d["date"]), 0)
+            r["round"] = i + 1
+            r["prev"] = rounds[i - 1] if i > 0 else None
 
 
 def pack(day, compress):
@@ -114,12 +139,14 @@ def main():
             day = load_day(name, collect([os.path.join(a.archive_root, name)]), skipped)
             if day["reports"]:
                 days.append(day)
+        annotate(days, history(a.archive_root, today))
     else:
         if not a.label or not a.inputs:
             p.error("--archive-root か、--label とレポートのパスを指定してください")
         day = load_day(a.label, collect(a.inputs), skipped)
         if day["reports"]:
             days.append(day)
+        annotate(days, {})
 
     if not days:
         print("review:* のメタ情報を持つレポートがありません", file=sys.stderr)
@@ -128,7 +155,8 @@ def main():
     for d in days:
         for r in d["reports"]:
             print(f'{d["date"]}\t{r["repo"]}#{r["pr"]}\t{r["verdictLabel"]}\t'
-                  f'高{r["counts"][0]} 中{r["counts"][1]} 低{r["counts"][2]} プロセス{r["counts"][3]}')
+                  f'高{r["counts"][0]} 中{r["counts"][1]} 低{r["counts"][2]} プロセス{r["counts"][3]}'
+                  + (f'\t{r["round"]} 回目（前回 {r["prev"]["date"]}）' if r["prev"] else ""))
     days = [pack(d, compress=i > 0) for i, d in enumerate(days)]
 
     # </script> で埋め込み先の script 要素が閉じないよう、JSON の中の "</" をエスケープする
