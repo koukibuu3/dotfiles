@@ -22,7 +22,7 @@ description: >-
 
 ## 1. 手順
 
-1. **会話からレビュー結果を回収する。** 指摘・良い点・総評・確認したファイルパス・CI 状況を洗い出す。
+1. **会話からレビュー結果を回収する。** 指摘・良い点・総評・確認したファイルパス・CI 状況と、立てた観点・立てなかった観点（観点ごとにサブエージェントを立てたレビューのとき）を洗い出す。
 2. **PR の情報を取る**（§3）。会話に無いものは `gh pr view <番号> --repo <owner/repo> --json number,title,url,author,headRefName,baseRefName,headRefOid,isDraft,additions,deletions,changedFiles,body` で取る。
 3. **各指摘に重要度を割り当て、判定を決める**（§2・§2.1）。会話中で「高」「nit」等を既に明示していればそれに従う。判定は重要度から決め、重要度と食い違う判定にしない。
 4. **指摘箇所のコードを差分付きで取る**（§5.2）。行の分かる `ファイル:行` ごとに `scripts/snippet.py` を実行する。ローカルに clone が要る。無ければ `gh repo clone` ではなく、手元の clone で `git fetch origin <baseRefName> pull/<番号>/head` してから使う（head の SHA がローカルに無いと取れない）。
@@ -101,6 +101,7 @@ description: >-
 | `{{VERDICT}}` | `<p>` 2〜3 本（§5.4） |
 | `{{FINDINGS}}` | `.thread` を重要度の高い順に列挙（§5.2）。低・nit は 5 件まで。0 件なら `<p class="note">指摘はありません。</p>` |
 | `{{MINOR_FINDINGS}}` | 6 件目以降の低・nit（§5.6）。無ければ空文字 |
+| `{{PERSPECTIVES}}` | 立てた観点と立てなかった観点の表（§5.7）。観点を分けずにレビューしたときは空文字 |
 | `{{GOOD_POINTS}}` | `<li>` を列挙（§5.3） |
 | `{{EXTRA_SECTION}}` | 任意。整理表など（§5.5）。不要なら空文字 |
 | `{{FOOTER}}` | 何を確認した結果か 1 行。例: `生成: example-org/app #7370 のレビュー結果まとめ（差分・CI・周辺コードの残存参照 grep まで確認）` |
@@ -250,6 +251,25 @@ python3 ~/.claude/skills/review-report/scripts/snippet.py \
 
 - 場所のリンクは §3 のとおり head の SHA で固定する。場所が無い指摘は `.where` を省く
 - コード・提案・コメント文のコピーは付けない。PR に書きたくなるほどのものは、詳しく書く 5 件に入れる
+
+### 5.7 見た観点
+
+観点ごとにサブエージェントを立ててレビューしたときだけ、良い点の後に置く。どの観点で見たか・何が見つかったかを残し、見落としの振り返りに使う。
+
+```html
+<section>
+  <h2>見た観点</h2>
+  <div class="table-wrap"><table>
+    <tr><th style="width:24%">観点</th><th style="width:16%">指摘</th><th>見たこと</th></tr>
+    <tr><td>correctness</td><td><a href="#f1">1</a>・<a href="#f3">3</a></td><td>注文を確定する分岐と、在庫を戻す経路</td></tr>
+    <tr><td>authz</td><td>なし</td><td>ID を直に指定して他のユーザーの注文を操作できないこと</td></tr>
+    <tr><td>rollout-compat（立てていない）</td><td>—</td><td>サーバー間の契約を変える差分が無いため</td></tr>
+  </table></div>
+</section>
+```
+
+- 「指摘」の欄は、その観点から出た指摘へのリンク。統合して 1 件にまとめた指摘は、出したすべての観点に載せる
+- 立てなかった観点は、会話に理由があるものだけ「（立てていない）」として載せる。理由を作らない
 
 ## 6. やらないこと
 
