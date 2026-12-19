@@ -52,16 +52,17 @@ aside{display:flex;flex-direction:column;min-height:0;border:1px solid var(--bor
 .check input{margin:0;accent-color:var(--accent)}
 .stat{margin-left:auto;color:var(--muted);font-size:12px;font-variant-numeric:tabular-nums}
 nav{display:flex;flex-direction:column;overflow:auto;min-height:0}
-nav button{all:unset;position:relative;box-sizing:border-box;cursor:pointer;display:grid;grid-template-columns:16px minmax(0,1fr);gap:2px 8px;padding:10px 16px;
+nav [role=tab]{all:unset;position:relative;box-sizing:border-box;cursor:pointer;display:grid;grid-template-columns:16px minmax(0,1fr);gap:2px 8px;padding:10px 16px;
   border-bottom:1px solid var(--border)}
-nav button:last-child{border-bottom:0}
-nav button:hover{background:var(--subtle)}
-nav button[aria-selected="true"]{background:var(--accent-subtle)}
-nav button:focus-visible{outline:2px solid var(--accent);outline-offset:-2px}
+nav [role=tab]:last-child{border-bottom:0}
+nav [role=tab]:hover{background:var(--subtle)}
+nav [role=tab][aria-selected="true"]{background:var(--accent-subtle)}
+nav [role=tab]:focus-visible{outline:2px solid var(--accent);outline-offset:-2px}
 nav .octicon{color:var(--muted);margin-top:3px}
 nav .unread .octicon{color:var(--open)}
 nav .unread::before{content:"";position:absolute;left:5px;top:17px;width:6px;height:6px;border-radius:50%;background:var(--accent)}
 .empty{padding:16px;color:var(--muted)}
+.empty .btn{margin-top:8px}
 .pr-title{font-weight:400;line-height:1.4;word-break:break-word}
 .unread .pr-title{font-weight:600}
 .pr-meta{grid-column:2;display:flex;align-items:center;gap:6px;flex-wrap:wrap;color:var(--muted);font-size:12px}
@@ -88,12 +89,34 @@ main{display:flex;flex-direction:column;gap:8px;min-height:0;min-width:0}
 .round-bar .btn{height:24px;margin-left:auto}
 iframe{flex:1;width:100%;min-height:0;border:1px solid var(--border);border-radius:6px;background:var(--canvas)}
 .hint{color:var(--muted);font-size:12px}
+.filters{display:flex;flex-direction:column;gap:8px}
+#filters-toggle{display:none}
+#filters-toggle[aria-expanded="true"]{color:var(--accent);border-color:var(--accent);background:var(--accent-subtle)}
+.sr-only{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0);white-space:nowrap}
+/* スマホ: 一覧は 1 行のカードを横に並べ、絞り込みは畳み、ボタンを 1 行にまとめて、レポートに画面の大半を使う */
 @media (max-width:760px){
-  body{grid-template-columns:minmax(0,1fr);grid-template-rows:auto 1fr}
-  nav{flex-direction:row;overflow-x:auto}
-  nav button{min-width:240px;border-bottom:0;border-right:1px solid var(--border)}
-  .list-head select,.list-head input[type=search]{height:36px;font-size:16px}
-  .hint{display:none}
+  body{height:100dvh;grid-template-columns:minmax(0,1fr);grid-template-rows:auto minmax(0,1fr);gap:8px;
+    padding-top:max(8px,env(safe-area-inset-top,0px));padding-bottom:max(8px,env(safe-area-inset-bottom,0px));
+    padding-left:max(8px,env(safe-area-inset-left,0px));padding-right:max(8px,env(safe-area-inset-right,0px))}
+  .list-head{padding:8px;gap:8px}
+  .list-head h1{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0);white-space:nowrap}
+  .list-head select,.list-head input[type=search]{height:40px;font-size:16px}
+  #filters-toggle{display:inline-flex;height:40px;flex:none}
+  .filters{display:none}
+  .list-head.open .filters{display:flex}
+  .stat{margin-left:0}
+  nav{flex-direction:row;overflow-x:auto;scroll-snap-type:x proximity;overscroll-behavior-x:contain}
+  nav [role=tab]{flex:none;width:min(76vw,300px);padding:8px 12px 8px 16px;gap:2px 6px;border-bottom:0;border-right:1px solid var(--border);scroll-snap-align:start}
+  nav [role=tab]:last-child{border-right:0}
+  nav .unread::before{top:15px}
+  .pr-title{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+  .pr-meta{flex-wrap:nowrap;overflow:hidden;white-space:nowrap}
+  .bar{flex-wrap:nowrap;gap:6px;overflow-x:auto}
+  .btn{height:40px;padding:0 12px;font-size:13px;flex:none}
+  .long,.hint{display:none}
+  .round-bar{flex-wrap:nowrap;padding:4px 4px 4px 10px}
+  #round-text{flex:1;min-width:0}
+  .round-bar .btn{height:32px}
 }
 </style>
 </head>
@@ -104,7 +127,9 @@ iframe{flex:1;width:100%;min-height:0;border:1px solid var(--border);border-radi
     <div class="row">
       <h1><label for="day">レビューした日</label></h1>
       <select id="day"></select>
+      <button type="button" class="btn" id="filters-toggle" aria-expanded="false" aria-controls="filters">絞り込み</button>
     </div>
+    <div class="filters" id="filters">
     <input type="search" id="q" placeholder="PR 番号・タイトル・Jira で探す" aria-label="PR を探す" autocomplete="off">
     <div class="row">
       <select id="verdict" aria-label="判定で絞り込む">
@@ -116,23 +141,24 @@ iframe{flex:1;width:100%;min-height:0;border:1px solid var(--border);border-radi
       <label class="check"><input type="checkbox" id="unread-only">未読だけ</label>
       <span class="stat" id="stat"></span>
     </div>
+    </div>
   </div>
   <nav id="list" role="tablist" aria-label="レビューした PR"></nav>
 </aside>
 <main>
   <div class="bar">
-    <button type="button" class="btn" id="prev">← 前へ</button>
-    <button type="button" class="btn" id="next">次へ →</button>
+    <button type="button" class="btn" id="prev" aria-label="前へ"><span>←<span class="long"> 前へ</span></span></button>
+    <button type="button" class="btn" id="next" aria-label="次へ"><span><span class="long">次へ </span>→</span></button>
     <span class="pos" id="pos"></span>
     <span class="hint">← → キーで移動、/ キーで検索</span>
     <span class="spacer"></span>
     <button type="button" class="btn" id="mark">未読に戻す</button>
     <a class="btn" id="jira" target="_blank" rel="noopener" hidden>Jira を開く</a>
-    <a class="btn" id="gh" target="_blank" rel="noopener">GitHub で PR を開く</a>
+    <a class="btn" id="gh" target="_blank" rel="noopener"><span>GitHub<span class="long"> で PR を開く</span></span></a>
   </div>
   <div class="round-bar" id="round" hidden>
     <span id="round-text"></span>
-    <button type="button" class="btn" id="prev-round">前回のレポートを開く</button>
+    <button type="button" class="btn" id="prev-round"><span>前回<span class="long">のレポート</span>を開く</span></button>
   </div>
   <iframe id="view" title="レビューレポート" allow="clipboard-write"></iframe>
 </main>
@@ -231,6 +257,7 @@ iframe{flex:1;width:100%;min-height:0;border:1px solid var(--border);border-radi
 
   // 一覧は絞り込みを変えたときだけ作り直す（開いて既読になったレポートが「未読だけ」の一覧からすぐ消えないように）
   function refresh(keep) {
+    renderToggle();
     const ds = mode === 'all' ? days.map((_, d) => d) : [mode];
     items = ds.flatMap(d => days[d].reports.map((r, i) => ({ d, i }))
       .filter(({ i }) => matches(days[d].reports[i]) && !(unreadOnly.checked && read.has(keyOf(d, i)))));
@@ -258,14 +285,20 @@ iframe{flex:1;width:100%;min-height:0;border:1px solid var(--border);border-radi
   }
 
   function showEmpty() {
-    const p = document.createElement('p');
+    const p = document.createElement('div');
     p.className = 'empty'; p.textContent = '条件に合うレポートはありません';
+    if (mode !== 'all') {
+      const all = document.createElement('button');
+      all.type = 'button'; all.className = 'btn'; all.textContent = 'すべての日で探す';
+      all.onclick = () => { mode = 'all'; daySel.value = 'all'; refresh(); };
+      p.append(document.createElement('br'), all);
+    }
     list.replaceChildren(p);
+    view.hidden = true;
     shownKey = ''; prevRef = null;
     $('pos').textContent = '';
     $('round').hidden = true;
     for (const id of ['jira', 'gh', 'mark']) $(id).hidden = true;
-    view.srcdoc = '';
   }
 
   function setRead(key, value) {
@@ -282,7 +315,7 @@ iframe{flex:1;width:100%;min-height:0;border:1px solid var(--border);border-radi
     if (!r.prev) return;
     const diff = SEVERITY.map((s, j) => [s, r.prev.counts[j], r.counts[j]]).filter(([, a, b]) => a || b)
       .map(([s, a, b]) => `${s} ${Number(a)}→${Number(b)}`).join('　') || '指摘なし';
-    $('round-text').innerHTML = `<b>${Number(r.round)} 回目のレビュー</b>　前回 ${md(r.prev.date)} <span class="verdict ${verdictClass(r.prev.verdict)}">${text(r.prev.verdictLabel)}</span>　${diff}`;
+    $('round-text').innerHTML = `<b>${Number(r.round)} 回目<span class="long">のレビュー</span></b>　前回 ${md(r.prev.date)} <span class="verdict ${verdictClass(r.prev.verdict)}">${text(r.prev.verdictLabel)}</span>　${diff}`;
     const d = days.findIndex(x => x.date === r.prev.date);
     const i = d < 0 ? -1 : days[d].reports.findIndex(x => x.id === r.prev.id);
     prevRef = i < 0 ? null : { d, i };
@@ -298,9 +331,10 @@ iframe{flex:1;width:100%;min-height:0;border:1px solid var(--border);border-radi
     $('gh').hidden = false; $('gh').href = r.url;
     const jira = $('jira');
     jira.hidden = !r.jiraUrl;
-    if (r.jiraUrl) { jira.href = r.jiraUrl; jira.textContent = `Jira ${r.jira}`; }
+    if (r.jiraUrl) { jira.href = r.jiraUrl; jira.innerHTML = `<span>Jira<span class="long"> ${text(r.jira)}</span></span>`; }
     $('pos').textContent = `${cur + 1} / ${items.length}`;
     $('mark').hidden = false;
+    view.hidden = false;
     renderRound(r);
     shownKey = key;
     setRead(key, true);
@@ -322,6 +356,17 @@ iframe{flex:1;width:100%;min-height:0;border:1px solid var(--border);border-radi
     refresh(ref);
   }
 
+  const head = document.querySelector('.list-head'), toggle = $('filters-toggle');
+  function renderToggle() {
+    const n = [q.value.trim(), verdictSel.value, unreadOnly.checked].filter(Boolean).length;
+    toggle.textContent = n ? `絞り込み ${n}` : '絞り込み';
+  }
+  toggle.onclick = () => {
+    const open = head.classList.toggle('open');
+    toggle.setAttribute('aria-expanded', open);
+    if (open) q.focus();
+  };
+
   const move = key => show(cur + (key === 'ArrowLeft' ? -1 : 1));
   const current = () => items[cur];
   daySel.addEventListener('change', () => { mode = daySel.value === 'all' ? 'all' : Number(daySel.value); refresh(current()); });
@@ -335,7 +380,7 @@ iframe{flex:1;width:100%;min-height:0;border:1px solid var(--border);border-radi
   $('prev-round').onclick = () => prevRef && open(prevRef);
   document.addEventListener('keydown', e => {
     if (e.altKey || e.metaKey || e.ctrlKey) return;
-    if (e.key === '/' && !isField(e.target)) { e.preventDefault(); q.focus(); return; }
+    if (e.key === '/' && !isField(e.target)) { e.preventDefault(); if (!head.classList.contains('open')) toggle.click(); else q.focus(); return; }
     if ((e.key === 'ArrowLeft' || e.key === 'ArrowRight') && !e.shiftKey && !isField(e.target)) move(e.key);
   });
   addEventListener('message', e => {
