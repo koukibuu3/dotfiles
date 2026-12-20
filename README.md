@@ -122,6 +122,17 @@ CLI（`~/.local/share/claude/`）とデスクトップアプリ同梱版
 プラグインは `claude/settings.json` の `enabledPlugins` が有効化状態を持ち、
 取得元の marketplace 登録とインストールは `scripts/claude/install_plugins.sh` が再現する。
 
+### dotfiles の外から入れるスキル
+
+`claude/skills/` には、dotfiles で管理しないスキルも置かれる。どれも `.gitignore` に入れてあり、新しい端末では個別に入れ直す。
+
+| スキル | 入れ方 |
+| --- | --- |
+| `twg`・`twg-*` | twg CLI が `~/.config/twg/skills/` に入れ、ここへ symlink を張る |
+| `find-skills` | `npx skills add` で入れる配布スキル |
+| `nihongo` | OSS の配布元から入れる。`claude/AGENTS.md` が `ALWAYS.md` を読み込むため、入れるまでその読み込みは失敗する |
+| 社内の情報に依存するスキル | 公開リポジトリに入れない。社内で共有するものは、社内の非公開リポジトリのスキルやプラグインに置く |
+
 ### 管理しないもの
 
 `~/.claude.json` は OAuth アカウント、machineID、全プロジェクトの履歴に加えて、
