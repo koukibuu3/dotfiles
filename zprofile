@@ -30,3 +30,6 @@ fi
 if [ -n "$HOMEBREW_PREFIX" ] && [ -d "$HOMEBREW_PREFIX/opt/git/bin" ]; then
   export PATH="$HOMEBREW_PREFIX/opt/git/bin:$PATH"
 fi
+
+# aws CLI など、ユーザー単位でインストールしたコマンドを通す。
+export PATH="$HOME/.local/bin:$PATH"
