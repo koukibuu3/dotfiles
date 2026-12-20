@@ -38,6 +38,12 @@
         "source": "github",
         "repo": "anyinc/agent-skills"
       }
+    },
+    "yomiyasu": {
+      "source": {
+        "source": "github",
+        "repo": "nanaism/yomiyasu"
+      }
     }
   },
   "alwaysThinkingEnabled": true,
