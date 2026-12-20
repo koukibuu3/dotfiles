@@ -4,3 +4,13 @@
 .zshrc.local
 # twg スキルの端末ローカルなインストール記録（絶対パスを含む。どのコードからも読まれない）
 .twg-install.json
+# claude/skills のうち dotfiles で管理しないもの（README の「dotfiles の外から入れるスキル」）
+# ツールが入れる配布物。中身は配布元にある
+claude/skills/twg
+claude/skills/twg-*
+claude/skills/find-skills/
+claude/skills/nihongo/
+# 社内の情報に依存するスキル。公開リポジトリに入れない
+claude/skills/qast-redash-python/
+claude/skills/jira-description-migrate/
+claude/skills/atlassian-goal-or-project-update/
